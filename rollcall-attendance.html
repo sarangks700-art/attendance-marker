@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>RollCall · Attendance Marker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✅</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F3F4FA;
+  --surface:#FFFFFF;
+  --surface-2:#EEF0FA;
+  --border:#E2E4F0;
+  --text:#1D2036;
+  --text-muted:#6B7089;
+  --text-faint:#9598AD;
+  --primary:#4C4FF6;
+  --primary-dark:#3A3DDB;
+  --primary-bg:#ECEBFF;
+  --present:#158A48;
+  --present-bg:#DEFBE9;
+  --present-strong:#16A34A;
+  --absent:#C22A2A;
+  --absent-bg:#FDE7E7;
+  --absent-strong:#DC2626;
+  --late:#B4750A;
+  --late-bg:#FEF3D6;
+  --late-strong:#D97706;
+  --radius-sm:8px;
+  --radius:14px;
+  --radius-lg:20px;
+  --shadow:0 1px 2px rgba(29,32,54,.04), 0 8px 24px -12px rgba(29,32,54,.12);
+  --shadow-sm:0 1px 2px rgba(29,32,54,.06);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+h1,h2,h3,h4,.brand,.stat-num{font-family:'Space Grotesk',system-ui,sans-serif;}
+button{font-family:inherit;}
+input,select{font-family:inherit;}
+::selection{background:var(--primary-bg);}
+
+/* ---------- Layout shell ---------- */
+.app-shell{display:flex;min-height:100vh;}
+
+.sidebar{
+  width:230px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;padding:20px 14px;position:sticky;top:0;height:100vh;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 10px 22px;font-weight:700;font-size:19px;letter-spacing:-.02em;}
+.brand-mark{
+  width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--primary),#8B4FF6);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;font-weight:700;flex-shrink:0;
+}
+.nav-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;flex:1;}
+.nav-item{
+  display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;cursor:pointer;
+  color:var(--text-muted);font-weight:600;font-size:14.5px;transition:background .15s,color .15s;user-select:none;
+}
+.nav-item .nav-ic{font-size:17px;width:20px;text-align:center;}
+.nav-item:hover{background:var(--surface-2);color:var(--text);}
+.nav-item.active{background:var(--primary-bg);color:var(--primary-dark);}
+.sidebar-foot{padding:10px 12px;color:var(--text-faint);font-size:12px;border-top:1px solid var(--border);margin-top:8px;padding-top:14px;}
+
+.main{flex:1;min-width:0;padding:26px 30px 60px;max-width:1180px;}
+.page{display:none;}
+.page.active{display:block;animation:fadein .25s ease;}
+@keyframes fadein{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap;}
+.page-head h1{font-size:24px;margin:0 0 4px;letter-spacing:-.02em;}
+.page-sub{color:var(--text-muted);font-size:14px;margin:0;}
+.head-actions{display:flex;gap:10px;flex-wrap:wrap;}
+
+/* Mobile top bar */
+.mobile-bar{display:none;position:sticky;top:0;z-index:40;background:var(--surface);border-bottom:1px solid var(--border);
+  align-items:center;justify-content:space-between;padding:12px 16px;}
+.mobile-bar .brand{padding:0;font-size:17px;}
+.mobile-bar .brand-mark{width:28px;height:28px;font-size:14px;}
+.burger{background:none;border:1px solid var(--border);border-radius:9px;width:38px;height:38px;font-size:18px;cursor:pointer;}
+
+/* ---------- Buttons ---------- */
+.btn{
+  border:1px solid var(--border);background:var(--surface);color:var(--text);
+  padding:9px 15px;border-radius:10px;font-weight:600;font-size:13.5px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:7px;transition:transform .08s,background .15s,border-color .15s;white-space:nowrap;
+}
+.btn:hover{background:var(--surface-2);}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff;}
+.btn-primary:hover{background:var(--primary-dark);}
+.btn-danger{background:var(--surface);border-color:var(--absent-strong);color:var(--absent-strong);}
+.btn-danger:hover{background:var(--absent-bg);}
+.btn-danger-solid{background:var(--absent-strong);border-color:var(--absent-strong);color:#fff;}
+.btn-danger-solid:hover{background:#B91C1C;}
+.btn-ghost{background:transparent;border-color:transparent;}
+.btn-ghost:hover{background:var(--surface-2);}
+.btn-sm{padding:6px 11px;font-size:12.5px;border-radius:8px;}
+.btn-icon{width:36px;height:36px;padding:0;justify-content:center;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+
+/* ---------- Cards / stats ---------- */
+.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:22px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow-sm);}
+.stat-label{font-size:12px;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;}
+.stat-num{font-size:26px;font-weight:700;letter-spacing:-.01em;}
+.stat-card.present .stat-num{color:var(--present-strong);}
+.stat-card.absent .stat-num{color:var(--absent-strong);}
+.stat-card.late .stat-num{color:var(--late-strong);}
+.stat-card.pct .stat-num{color:var(--primary);}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm);}
+.card-pad{padding:20px;}
+
+/* ---------- Toolbar ---------- */
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+.toolbar .spacer{flex:1;}
+input[type=date],input[type=text],input[type=number],select.input{
+  border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13.5px;background:var(--surface);color:var(--text);
+}
+input[type=date]:focus,input[type=text]:focus,input[type=number]:focus,select.input:focus,.btn:focus-visible{
+  outline:2px solid var(--primary);outline-offset:1px;
+}
+.date-nav{display:flex;align-items:center;gap:6px;}
+.chip-group{display:flex;gap:6px;flex-wrap:wrap;}
+.chip{
+  border:1px solid var(--border);background:var(--surface);padding:7px 13px;border-radius:999px;font-size:13px;font-weight:600;
+  cursor:pointer;color:var(--text-muted);
+}
+.chip.active{background:var(--text);border-color:var(--text);color:#fff;}
+.chip.active.present-c{background:var(--present-strong);border-color:var(--present-strong);}
+.chip.active.absent-c{background:var(--absent-strong);border-color:var(--absent-strong);}
+.chip.active.late-c{background:var(--late-strong);border-color:var(--late-strong);}
+
+/* ---------- Student roster row ---------- */
+.roster{display:flex;flex-direction:column;gap:10px;}
+.stu-row{
+  display:flex;align-items:center;gap:13px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:12px 14px;transition:border-color .15s,box-shadow .15s;
+}
+.stu-row.unmarked{border-style:dashed;border-color:#C9CCDC;}
+.avatar{
+  width:42px;height:42px;border-radius:50%;background:var(--primary-bg);color:var(--primary-dark);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0;overflow:hidden;
+  cursor:pointer;border:2px solid transparent;
+}
+.avatar img{width:100%;height:100%;object-fit:cover;}
+.stu-info{flex:1;min-width:0;cursor:pointer;}
+.stu-name{font-weight:600;font-size:14.5px;line-height:1.3;}
+.stu-roll{font-size:12.5px;color:var(--text-muted);}
+.status-pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;margin-left:8px;vertical-align:middle;}
+.status-pill.present{background:var(--present-bg);color:var(--present);}
+.status-pill.absent{background:var(--absent-bg);color:var(--absent);}
+.status-pill.late{background:var(--late-bg);color:var(--late);}
+.status-pill.none{background:var(--surface-2);color:var(--text-faint);}
+
+.mark-btns{display:flex;gap:7px;flex-shrink:0;}
+.mark-btn{
+  width:40px;height:40px;border-radius:11px;border:1.5px solid var(--border);background:var(--surface);
+  font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .1s,background .15s,border-color .15s;
+}
+.mark-btn:active{transform:scale(.9);}
+.mark-btn.p.sel{background:var(--present-bg);border-color:var(--present-strong);}
+.mark-btn.a.sel{background:var(--absent-bg);border-color:var(--absent-strong);}
+.mark-btn.l.sel{background:var(--late-bg);border-color:var(--late-strong);}
+.mark-btn:hover{background:var(--surface-2);}
+
+.row-flash{animation:flashok .5s ease;}
+@keyframes flashok{0%{box-shadow:0 0 0 3px var(--primary-bg);}100%{box-shadow:none;}}
+
+/* ---------- Empty / loading states ---------- */
+.empty-state{text-align:center;padding:52px 20px;color:var(--text-muted);}
+.empty-state .emoji{font-size:38px;margin-bottom:10px;}
+.empty-state h3{margin:0 0 6px;color:var(--text);font-size:16px;}
+.empty-state p{margin:0 0 16px;font-size:13.5px;}
+
+/* ---------- Students grid ---------- */
+.students-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;}
+.stu-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-align:center;position:relative;}
+.stu-card .avatar{width:56px;height:56px;font-size:19px;margin:0 auto 10px;cursor:pointer;}
+.stu-card .stu-name{font-size:15px;margin-bottom:2px;cursor:pointer;}
+.stu-card .stu-roll{margin-bottom:12px;}
+.stu-card-actions{display:flex;gap:6px;justify-content:center;}
+
+/* ---------- Modal ---------- */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(20,22,40,.45);display:none;align-items:center;justify-content:center;
+  z-index:100;padding:16px;backdrop-filter:blur(2px);
+}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border-radius:var(--radius-lg);width:100%;max-width:420px;max-height:88vh;overflow-y:auto;box-shadow:0 20px 60px -10px rgba(20,22,40,.35);}
+.modal.wide{max-width:560px;}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 4px;}
+.modal-head h3{margin:0;font-size:17px;}
+.modal-body{padding:16px 20px 20px;}
+.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:12px 20px 20px;}
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--text-muted);margin-bottom:6px;}
+.field input[type=text],.field input[type=number]{width:100%;}
+.photo-upload{display:flex;align-items:center;gap:12px;}
+.photo-upload .avatar{width:56px;height:56px;font-size:18px;}
+.close-x{background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted);width:32px;height:32px;border-radius:8px;}
+.close-x:hover{background:var(--surface-2);}
+
+/* ---------- Toast ---------- */
+#toast-wrap{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;}
+.toast{background:#1D2036;color:#fff;padding:11px 18px;border-radius:11px;font-size:13.5px;font-weight:500;box-shadow:0 10px 30px -6px rgba(0,0,0,.4);animation:toastin .2s ease;}
+@keyframes toastin{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+/* ---------- History / reports table ---------- */
+.hist-list{display:flex;flex-direction:column;gap:8px;}
+.hist-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:var(--surface-2);}
+.hist-row .stu-name{flex:1;}
+table.report-table{width:100%;border-collapse:collapse;font-size:13.5px;}
+table.report-table th{text-align:left;color:var(--text-muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;padding:8px 10px;border-bottom:1px solid var(--border);}
+table.report-table td{padding:10px;border-bottom:1px solid var(--border);}
+table.report-table tr:last-child td{border-bottom:none;}
+.bar-track{background:var(--surface-2);border-radius:999px;height:7px;width:100px;overflow:hidden;}
+.bar-fill{height:100%;background:var(--primary);border-radius:999px;}
+
+.mini-cal{display:flex;flex-wrap:wrap;gap:5px;}
+.mini-day{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;}
+.mini-day.present{background:var(--present-strong);}
+.mini-day.absent{background:var(--absent-strong);}
+.mini-day.late{background:var(--late-strong);}
+
+.section-title{font-size:15px;font-weight:700;margin:26px 0 12px;}
+.two-col{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;}
+
+@media (max-width:980px){
+  .stats-grid{grid-template-columns:repeat(3,1fr);}
+  .two-col{grid-template-columns:1fr;}
+}
+@media (max-width:760px){
+  .sidebar{position:fixed;left:-250px;top:0;height:100vh;z-index:60;transition:left .2s;width:230px;}
+  .sidebar.open{left:0;box-shadow:0 0 0 2000px rgba(0,0,0,.35);}
+  .mobile-bar{display:flex;}
+  .main{padding:16px 14px 60px;}
+  .stats-grid{grid-template-columns:repeat(2,1fr);}
+  .page-head{flex-direction:column;align-items:stretch;}
+  .head-actions{width:100%;}
+  .head-actions .btn{flex:1;justify-content:center;}
+  .students-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
+  .mark-btn{width:44px;height:44px;font-size:19px;}
+}
+@media (max-width:420px){
+  .stats-grid{grid-template-columns:repeat(2,1fr);}
+  .stu-row{flex-wrap:wrap;}
+  .mark-btns{margin-left:auto;}
+}
+</style>
+</head>
+<body>
+
+<div class="mobile-bar">
+  <div class="brand"><span class="brand-mark">✓</span>RollCall</div>
+  <button class="burger" id="burgerBtn" aria-label="Menu">☰</button>
+</div>
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="brand-mark">✓</span>RollCall</div>
+    <ul class="nav-list" id="navList">
+      <li class="nav-item active" data-page="dashboard"><span class="nav-ic">🏠</span>Dashboard</li>
+      <li class="nav-item" data-page="attendance"><span class="nav-ic">🗓️</span>Attendance</li>
+      <li class="nav-item" data-page="students"><span class="nav-ic">👥</span>Students</li>
+      <li class="nav-item" data-page="history"><span class="nav-ic">📜</span>History</li>
+      <li class="nav-item" data-page="reports"><span class="nav-ic">📊</span>Reports</li>
+    </ul>
+    <div class="sidebar-foot">Data is saved locally in this browser.</div>
+  </aside>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <section class="page active" id="page-dashboard">
+      <div class="page-head">
+        <div>
+          <h1 id="dashDate">Dashboard</h1>
+          <p class="page-sub" id="dashSub">Loading…</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn" id="dashMarkAll">✅ Mark All Present</button>
+          <button class="btn btn-danger" id="dashClear">🗑️ Clear Today</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Students</div><div class="stat-num" id="statTotal">0</div></div>
+        <div class="stat-card present"><div class="stat-label">Present</div><div class="stat-num" id="statPresent">0</div></div>
+        <div class="stat-card absent"><div class="stat-label">Absent</div><div class="stat-num" id="statAbsent">0</div></div>
+        <div class="stat-card late"><div class="stat-label">Late</div><div class="stat-num" id="statLate">0</div></div>
+        <div class="stat-card pct"><div class="stat-label">Attendance</div><div class="stat-num" id="statPct">0%</div></div>
+      </div>
+
+      <div class="card card-pad">
+        <div class="toolbar">
+          <strong style="font-size:14.5px;">Today's roster</strong>
+          <div class="spacer"></div>
+          <span class="page-sub" id="dashUnmarkedNote"></span>
+        </div>
+        <div class="roster" id="dashRoster"></div>
+      </div>
+    </section>
+
+    <!-- ATTENDANCE -->
+    <section class="page" id="page-attendance">
+      <div class="page-head">
+        <div>
+          <h1>Attendance</h1>
+          <p class="page-sub">Mark attendance for any date.</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="date-nav">
+          <button class="btn btn-icon" id="attPrev">‹</button>
+          <input type="date" id="attDate">
+          <button class="btn btn-icon" id="attNext">›</button>
+          <button class="btn btn-sm" id="attToday">Today</button>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn" id="attMarkAll">✅ Mark All Present</button>
+        <button class="btn btn-danger" id="attClear">🗑️ Clear Date</button>
+      </div>
+
+      <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);">
+        <div class="stat-card present"><div class="stat-label">Present</div><div class="stat-num" id="attPresentN">0</div></div>
+        <div class="stat-card absent"><div class="stat-label">Absent</div><div class="stat-num" id="attAbsentN">0</div></div>
+        <div class="stat-card late"><div class="stat-label">Late</div><div class="stat-num" id="attLateN">0</div></div>
+        <div class="stat-card pct"><div class="stat-label">Attendance</div><div class="stat-num" id="attPctN">0%</div></div>
+      </div>
+
+      <div class="card card-pad">
+        <div class="roster" id="attRoster"></div>
+      </div>
+    </section>
+
+    <!-- STUDENTS -->
+    <section class="page" id="page-students">
+      <div class="page-head">
+        <div>
+          <h1>Students</h1>
+          <p class="page-sub" id="studentsSub">Manage your class roster.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-primary" id="addStudentBtn">➕ Add Student</button>
+        </div>
+      </div>
+      <div class="students-grid" id="studentsGrid"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="page" id="page-history">
+      <div class="page-head">
+        <div>
+          <h1>Attendance History</h1>
+          <p class="page-sub">Look back at any previous day.</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="date-nav">
+          <button class="btn btn-icon" id="histPrev">‹</button>
+          <input type="date" id="histDate">
+          <button class="btn btn-icon" id="histNext">›</button>
+        </div>
+        <div class="spacer"></div>
+        <div class="chip-group" id="histFilters">
+          <span class="chip active" data-f="all">All</span>
+          <span class="chip present-c" data-f="present">🟢 Present</span>
+          <span class="chip absent-c" data-f="absent">🔴 Absent</span>
+          <span class="chip late-c" data-f="late">🟡 Late</span>
+        </div>
+      </div>
+      <div class="card card-pad">
+        <div class="toolbar" style="margin-bottom:14px;">
+          <strong id="histTitle" style="font-size:14.5px;"></strong>
+          <div class="spacer"></div>
+          <span class="page-sub" id="histPct"></span>
+        </div>
+        <div class="hist-list" id="histList"></div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="page" id="page-reports">
+      <div class="page-head">
+        <div>
+          <h1>Reports</h1>
+          <p class="page-sub">Summaries across a date range.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-primary" id="exportCsvBtn">⬇️ Export CSV</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <label class="page-sub" for="repFrom">From</label>
+        <input type="date" id="repFrom">
+        <label class="page-sub" for="repTo">To</label>
+        <input type="date" id="repTo">
+        <button class="btn btn-sm" id="repAllTime">All time</button>
+      </div>
+
+      <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);">
+        <div class="stat-card pct"><div class="stat-label">Overall Attendance</div><div class="stat-num" id="repOverallPct">0%</div></div>
+        <div class="stat-card"><div class="stat-label">Days Recorded</div><div class="stat-num" id="repDays">0</div></div>
+        <div class="stat-card absent"><div class="stat-label">Total Absences</div><div class="stat-num" id="repAbsences">0</div></div>
+        <div class="stat-card late"><div class="stat-label">Total Late</div><div class="stat-num" id="repLates">0</div></div>
+      </div>
+
+      <div class="card card-pad">
+        <div style="overflow-x:auto;">
+        <table class="report-table">
+          <thead><tr><th>Student</th><th>Present</th><th>Absent</th><th>Late</th><th>Attendance</th></tr></thead>
+          <tbody id="repTableBody"></tbody>
+        </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Student add/edit modal -->
+<div class="modal-overlay" id="studentModalOverlay">
+  <div class="modal">
+    <div class="modal-head"><h3 id="studentModalTitle">Add Student</h3><button class="close-x" data-close>✕</button></div>
+    <div class="modal-body">
+      <div class="field photo-upload">
+        <div>
+          <div class="avatar" id="studentPhotoPreview" style="cursor:default;">?</div>
+        </div>
+        <div>
+          <input type="file" id="studentPhotoInput" accept="image/*" style="display:none;">
+          <button class="btn btn-sm" id="studentPhotoBtn" type="button">Upload photo</button>
+          <button class="btn btn-sm btn-ghost" id="studentPhotoRemove" type="button" style="display:none;">Remove</button>
+        </div>
+      </div>
+      <div class="field"><label for="studentNameInput">Full name *</label><input type="text" id="studentNameInput" placeholder="e.g. Ava Thompson"></div>
+      <div class="field"><label for="studentRollInput">Roll number / ID (optional)</label><input type="text" id="studentRollInput" placeholder="e.g. 07"></div>
+      <div id="studentFormError" style="color:var(--absent-strong);font-size:12.5px;display:none;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Cancel</button>
+      <button class="btn btn-primary" id="studentSaveBtn">Save Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm modal -->
+<div class="modal-overlay" id="confirmModalOverlay">
+  <div class="modal">
+    <div class="modal-head"><h3 id="confirmTitle">Are you sure?</h3><button class="close-x" data-close>✕</button></div>
+    <div class="modal-body"><p id="confirmMsg" style="color:var(--text-muted);font-size:14px;margin:0;"></p></div>
+    <div class="modal-foot">
+      <button class="btn" data-close>Cancel</button>
+      <button class="btn btn-danger-solid" id="confirmActionBtn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Student stats modal -->
+<div class="modal-overlay" id="statsModalOverlay">
+  <div class="modal wide">
+    <div class="modal-head"><h3 id="statsModalTitle">Student</h3><button class="close-x" data-close>✕</button></div>
+    <div class="modal-body" id="statsModalBody"></div>
+    <div class="modal-foot"><button class="btn" data-close>Close</button></div>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+
+<script>
+/* =========================================================
+   RollCall — Student Attendance Marker
+   Vanilla JS, single-file logic, localStorage persistence.
+   ========================================================= */
+
+(function () {
+  "use strict";
+
+  /* ---------------- Storage layer ---------------- */
+  const STUDENTS_KEY = "rollcall_students_v1";
+  const ATTENDANCE_KEY = "rollcall_attendance_v1";
+  const STATE_KEY = "rollcall_ui_state_v1";
+
+  function loadStudents() {
+    try {
+      const raw = localStorage.getItem(STUDENTS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      console.error("Failed to load students", e);
+      return [];
+    }
+  }
+  function saveStudents(list) {
+    try {
+      localStorage.setItem(STUDENTS_KEY, JSON.stringify(list));
+    } catch (e) {
+      console.error("Failed to save students", e);
+      toast("⚠️ Could not save — storage may be full.");
+    }
+  }
+  function loadAttendance() {
+    try {
+      const raw = localStorage.getItem(ATTENDANCE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      console.error("Failed to load attendance", e);
+      return [];
+    }
+  }
+  function saveAttendance(list) {
+    try {
+      localStorage.setItem(ATTENDANCE_KEY, JSON.stringify(list));
+    } catch (e) {
+      console.error("Failed to save attendance", e);
+      toast("⚠️ Could not save — storage may be full.");
+    }
+  }
+
+  let students = loadStudents();
+  let attendance = loadAttendance();
+
+  /* ---------------- Helpers ---------------- */
+  function uid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+  }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function fmtDateNice(dateStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  }
+  function fmtDateShort(dateStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  }
+  function addDays(dateStr, delta) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() + delta);
+    return dt.getFullYear() + "-" + pad(dt.getMonth() + 1) + "-" + pad(dt.getDate());
+  }
+  function initials(name) {
+    return name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ? w[0].toUpperCase() : "").join("") || "?";
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function toast(msg) {
+    const wrap = document.getElementById("toast-wrap");
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .25s"; setTimeout(() => el.remove(), 250); }, 1800);
+  }
+
+  const STATUS_LABEL = { present: "Present", absent: "Absent", late: "Late" };
+  const STATUS_EMOJI = { present: "🟢", absent: "🔴", late: "🟡" };
+
+  /* ---------------- Attendance data access ---------------- */
+  // one record per (studentId, date) — upsert enforced here to prevent duplicates
+  function getRecord(studentId, date) {
+    return attendance.find(r => r.studentId === studentId && r.date === date) || null;
+  }
+  function setRecord(studentId, date, status) {
+    let rec = getRecord(studentId, date);
+    if (rec) {
+      rec.status = status;
+      rec.timestamp = new Date().toISOString();
+    } else {
+      rec = { id: uid(), studentId, date, status, timestamp: new Date().toISOString() };
+      attendance.push(rec);
+    }
+    saveAttendance(attendance);
+    return rec;
+  }
+  function clearRecord(studentId, date) {
+    attendance = attendance.filter(r => !(r.studentId === studentId && r.date === date));
+    saveAttendance(attendance);
+  }
+  function recordsForDate(date) {
+    return attendance.filter(r => r.date === date);
+  }
+  function recordsForStudent(studentId) {
+    return attendance.filter(r => r.studentId === studentId).sort((a, b) => a.date < b.date ? 1 : -1);
+  }
+  function dayStats(date) {
+    const recs = recordsForDate(date);
+    const present = recs.filter(r => r.status === "present").length;
+    const absent = recs.filter(r => r.status === "absent").length;
+    const late = recs.filter(r => r.status === "late").length;
+    const marked = recs.length;
+    const total = students.length;
+    const pct = marked > 0 ? Math.round(((present + late) / marked) * 100) : 0;
+    return { present, absent, late, marked, total, pct };
+  }
+
+  /* ---------------- App view-state ---------------- */
+  const view = {
+    attDate: todayStr(),
+    histDate: todayStr(),
+    histFilter: "all",
+    repFrom: null,
+    repTo: null,
+  };
+
+  /* ---------------- Rendering: avatar ---------------- */
+  function avatarHtml(student, size) {
+    if (student.photo) {
+      return `<img src="${student.photo}" alt="${escapeHtml(student.name)}">`;
+    }
+    return escapeHtml(initials(student.name));
+  }
+
+  /* ---------------- Navigation ---------------- */
+  const pages = ["dashboard", "attendance", "students", "history", "reports"];
+  function showPage(name) {
+    pages.forEach(p => {
+      document.getElementById("page-" + p).classList.toggle("active", p === name);
+    });
+    document.querySelectorAll(".nav-item").forEach(el => {
+      el.classList.toggle("active", el.dataset.page === name);
+    });
+    document.getElementById("sidebar").classList.remove("open");
+    if (name === "dashboard") renderDashboard();
+    if (name === "attendance") renderAttendance();
+    if (name === "students") renderStudents();
+    if (name === "history") renderHistory();
+    if (name === "reports") renderReports();
+  }
+  document.getElementById("navList").addEventListener("click", (e) => {
+    const item = e.target.closest(".nav-item");
+    if (!item) return;
+    showPage(item.dataset.page);
+  });
+  document.getElementById("burgerBtn").addEventListener("click", () => {
+    document.getElementById("sidebar").classList.toggle("open");
+  });
+
+  /* ================= DASHBOARD ================= */
+  function renderDashboard() {
+    const today = todayStr();
+    document.getElementById("dashDate").textContent = "Today · " + fmtDateShort(today);
+    document.getElementById("dashSub").textContent = fmtDateNice(today);
+
+    const stats = dayStats(today);
+    document.getElementById("statTotal").textContent = students.length;
+    document.getElementById("statPresent").textContent = stats.present;
+    document.getElementById("statAbsent").textContent = stats.absent;
+    document.getElementById("statLate").textContent = stats.late;
+    document.getElementById("statPct").textContent = stats.pct + "%";
+
+    const unmarked = students.length - stats.marked;
+    document.getElementById("dashUnmarkedNote").textContent =
+      students.length === 0 ? "" : unmarked > 0 ? `${unmarked} not yet marked` : "All students marked ✅";
+
+    renderRoster(document.getElementById("dashRoster"), today);
+  }
+  document.getElementById("dashMarkAll").addEventListener("click", () => markAllPresent(todayStr()));
+  document.getElementById("dashClear").addEventListener("click", () => confirmClearDate(todayStr()));
+
+  /* ================= ATTENDANCE ================= */
+  function renderAttendance() {
+    document.getElementById("attDate").value = view.attDate;
+    const stats = dayStats(view.attDate);
+    document.getElementById("attPresentN").textContent = stats.present;
+    document.getElementById("attAbsentN").textContent = stats.absent;
+    document.getElementById("attLateN").textContent = stats.late;
+    document.getElementById("attPctN").textContent = stats.pct + "%";
+    renderRoster(document.getElementById("attRoster"), view.attDate);
+  }
+  document.getElementById("attDate").addEventListener("change", (e) => {
+    view.attDate = e.target.value || todayStr();
+    renderAttendance();
+  });
+  document.getElementById("attPrev").addEventListener("click", () => { view.attDate = addDays(view.attDate, -1); renderAttendance(); });
+  document.getElementById("attNext").addEventListener("click", () => { view.attDate = addDays(view.attDate, 1); renderAttendance(); });
+  document.getElementById("attToday").addEventListener("click", () => { view.attDate = todayStr(); renderAttendance(); });
+  document.getElementById("attMarkAll").addEventListener("click", () => markAllPresent(view.attDate));
+  document.getElementById("attClear").addEventListener("click", () => confirmClearDate(view.attDate));
+
+  /* ------- shared roster renderer (used by dashboard + attendance) ------- */
+  function renderRoster(container, date) {
+    if (students.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="emoji">🧑‍🎓</div>
+          <h3>No students yet</h3>
+          <p>Add your class roster to start taking attendance.</p>
+          <button class="btn btn-primary" onclick="window.__rollcall.goStudents()">➕ Add Student</button>
+        </div>`;
+      return;
+    }
+    container.innerHTML = students.map(s => {
+      const rec = getRecord(s.id, date);
+      const status = rec ? rec.status : null;
+      return `
+      <div class="stu-row ${status ? "" : "unmarked"}" data-sid="${s.id}">
+        <div class="avatar" data-action="stats" data-sid="${s.id}">${avatarHtml(s)}</div>
+        <div class="stu-info" data-action="stats" data-sid="${s.id}">
+          <div class="stu-name">${escapeHtml(s.name)}${status ? `<span class="status-pill ${status}">${STATUS_EMOJI[status]} ${STATUS_LABEL[status]}</span>` : `<span class="status-pill none">Not marked</span>`}</div>
+          ${s.rollNumber ? `<div class="stu-roll">Roll No. ${escapeHtml(s.rollNumber)}</div>` : ""}
+        </div>
+        <div class="mark-btns">
+          <button class="mark-btn p ${status === "present" ? "sel" : ""}" title="Present" data-action="mark" data-sid="${s.id}" data-status="present">🟢</button>
+          <button class="mark-btn l ${status === "late" ? "sel" : ""}" title="Late" data-action="mark" data-sid="${s.id}" data-status="late">🟡</button>
+          <button class="mark-btn a ${status === "absent" ? "sel" : ""}" title="Absent" data-action="mark" data-sid="${s.id}" data-status="absent">🔴</button>
+        </div>
+      </div>`;
+    }).join("");
+
+    container.querySelectorAll('[data-action="mark"]').forEach(btn => {
+      btn.addEventListener("click", () => {
+        const sid = btn.dataset.sid, status = btn.dataset.status;
+        setRecord(sid, date, status);
+        const row = container.querySelector(`.stu-row[data-sid="${sid}"]`);
+        row.classList.add("row-flash");
+        setTimeout(() => row.classList.remove("row-flash"), 500);
+        const student = students.find(s => s.id === sid);
+        toast(`${STATUS_EMOJI[status]} ${student ? student.name : "Student"} marked ${STATUS_LABEL[status]}`);
+        // re-render both dashboard & attendance in case both reflect same date
+        if (date === todayStr()) renderDashboard();
+        if (date === view.attDate) renderAttendance();
+      });
+    });
+    container.querySelectorAll('[data-action="stats"]').forEach(el => {
+      el.addEventListener("click", () => openStatsModal(el.dataset.sid));
+    });
+  }
+
+  function markAllPresent(date) {
+    if (students.length === 0) { toast("Add students first."); return; }
+    students.forEach(s => setRecord(s.id, date, "present"));
+    toast("✅ Marked all students Present");
+    refreshAllViewsForDate(date);
+  }
+  function confirmClearDate(date) {
+    const has = recordsForDate(date).length > 0;
+    if (!has) { toast("Nothing to clear for this date."); return; }
+    openConfirm(
+      "Clear attendance?",
+      `This removes all attendance records for ${fmtDateNice(date)}. This can't be undone.`,
+      () => {
+        attendance = attendance.filter(r => r.date !== date);
+        saveAttendance(attendance);
+        toast("🗑️ Attendance cleared for " + fmtDateShort(date));
+        refreshAllViewsForDate(date);
+      }
+    );
+  }
+  function refreshAllViewsForDate(date) {
+    if (date === todayStr()) renderDashboard();
+    renderAttendance();
+    if (date === view.histDate) renderHistory();
+  }
+
+  /* ================= STUDENTS ================= */
+  function renderStudents() {
+    document.getElementById("studentsSub").textContent =
+      students.length ? `${students.length} student${students.length === 1 ? "" : ""}` : "Manage your class roster.";
+    const grid = document.getElementById("studentsGrid");
+    if (students.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1;">
+          <div class="emoji">👥</div>
+          <h3>No students yet</h3>
+          <p>Add your class roster to get started — any number of students.</p>
+          <button class="btn btn-primary" id="emptyAddStudentBtn">➕ Add Student</button>
+        </div>`;
+      document.getElementById("emptyAddStudentBtn").addEventListener("click", openAddStudentModal);
+      return;
+    }
+    grid.innerHTML = students.map(s => `
+      <div class="stu-card">
+        <div class="avatar" data-action="stats" data-sid="${s.id}">${avatarHtml(s)}</div>
+        <div class="stu-name" data-action="stats" data-sid="${s.id}">${escapeHtml(s.name)}</div>
+        <div class="stu-roll">${s.rollNumber ? "Roll No. " + escapeHtml(s.rollNumber) : "&nbsp;"}</div>
+        <div class="stu-card-actions">
+          <button class="btn btn-sm" data-action="edit" data-sid="${s.id}">✏️ Edit</button>
+          <button class="btn btn-sm btn-danger" data-action="delete" data-sid="${s.id}">🗑️</button>
+        </div>
+      </div>`).join("");
+
+    grid.querySelectorAll('[data-action="stats"]').forEach(el => el.addEventListener("click", () => openStatsModal(el.dataset.sid)));
+    grid.querySelectorAll('[data-action="edit"]').forEach(el => el.addEventListener("click", () => openEditStudentModal(el.dataset.sid)));
+    grid.querySelectorAll('[data-action="delete"]').forEach(el => el.addEventListener("click", () => confirmDeleteStudent(el.dataset.sid)));
+  }
+  document.getElementById("addStudentBtn").addEventListener("click", openAddStudentModal);
+
+  function confirmDeleteStudent(sid) {
+    const s = students.find(x => x.id === sid);
+    if (!s) return;
+    const recCount = recordsForStudent(sid).length;
+    openConfirm(
+      "Delete student?",
+      `Remove ${s.name} from the roster${recCount ? ` and their ${recCount} attendance record${recCount === 1 ? "" : "s"}` : ""}? This can't be undone.`,
+      () => {
+        students = students.filter(x => x.id !== sid);
+        attendance = attendance.filter(r => r.studentId !== sid);
+        saveStudents(students);
+        saveAttendance(attendance);
+        toast(`Removed ${s.name}`);
+        renderStudents();
+        renderDashboard();
+      }
+    );
+  }
+
+  /* ---------- Student add/edit modal ---------- */
+  let editingStudentId = null;
+  let pendingPhoto = null;
+
+  function openAddStudentModal() {
+    editingStudentId = null;
+    pendingPhoto = null;
+    document.getElementById("studentModalTitle").textContent = "Add Student";
+    document.getElementById("studentNameInput").value = "";
+    document.getElementById("studentRollInput").value = "";
+    document.getElementById("studentPhotoPreview").innerHTML = "?";
+    document.getElementById("studentPhotoRemove").style.display = "none";
+    document.getElementById("studentFormError").style.display = "none";
+    openModal("studentModalOverlay");
+    setTimeout(() => document.getElementById("studentNameInput").focus(), 50);
+  }
+  function openEditStudentModal(sid) {
+    const s = students.find(x => x.id === sid);
+    if (!s) return;
+    editingStudentId = sid;
+    pendingPhoto = s.photo || null;
+    document.getElementById("studentModalTitle").textContent = "Edit Student";
+    document.getElementById("studentNameInput").value = s.name;
+    document.getElementById("studentRollInput").value = s.rollNumber || "";
+    document.getElementById("studentPhotoPreview").innerHTML = avatarHtml(s);
+    document.getElementById("studentPhotoRemove").style.display = s.photo ? "inline-flex" : "none";
+    document.getElementById("studentFormError").style.display = "none";
+    openModal("studentModalOverlay");
+  }
+  document.getElementById("studentPhotoBtn").addEventListener("click", () => document.getElementById("studentPhotoInput").click());
+  document.getElementById("studentPhotoInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        // resize/compress to keep localStorage small
+        const size = 160;
+        const canvas = document.createElement("canvas");
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        pendingPhoto = canvas.toDataURL("image/jpeg", 0.82);
+        document.getElementById("studentPhotoPreview").innerHTML = `<img src="${pendingPhoto}">`;
+        document.getElementById("studentPhotoRemove").style.display = "inline-flex";
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById("studentPhotoRemove").addEventListener("click", () => {
+    pendingPhoto = null;
+    document.getElementById("studentPhotoPreview").innerHTML = "?";
+    document.getElementById("studentPhotoRemove").style.display = "none";
+  });
+  document.getElementById("studentSaveBtn").addEventListener("click", () => {
+    const name = document.getElementById("studentNameInput").value.trim();
+    const roll = document.getElementById("studentRollInput").value.trim();
+    const errEl = document.getElementById("studentFormError");
+    if (!name) {
+      errEl.textContent = "Please enter the student's name.";
+      errEl.style.display = "block";
+      return;
+    }
+    if (editingStudentId) {
+      const s = students.find(x => x.id === editingStudentId);
+      s.name = name; s.rollNumber = roll; s.photo = pendingPhoto;
+      toast(`Saved changes for ${name}`);
+    } else {
+      students.push({ id: uid(), name, rollNumber: roll, photo: pendingPhoto });
+      toast(`Added ${name}`);
+    }
+    saveStudents(students);
+    closeModal("studentModalOverlay");
+    renderStudents();
+    renderDashboard();
+    if (document.getElementById("page-attendance").classList.contains("active")) renderAttendance();
+  });
+
+  /* ================= HISTORY ================= */
+  function renderHistory() {
+    document.getElementById("histDate").value = view.histDate;
+    document.getElementById("histTitle").textContent = fmtDateNice(view.histDate);
+    const stats = dayStats(view.histDate);
+    document.getElementById("histPct").textContent = students.length ? `${stats.pct}% attendance · ${stats.marked}/${students.length} marked` : "";
+
+    document.querySelectorAll("#histFilters .chip").forEach(c => c.classList.toggle("active", c.dataset.f === view.histFilter));
+
+    const list = document.getElementById("histList");
+    if (students.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="emoji">📜</div><h3>No students yet</h3><p>Add students to start viewing history.</p></div>`;
+      return;
+    }
+    let rows = students.map(s => {
+      const rec = getRecord(s.id, view.histDate);
+      return { student: s, status: rec ? rec.status : null };
+    });
+    if (view.histFilter !== "all") {
+      rows = rows.filter(r => r.status === view.histFilter);
+    }
+    if (rows.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="emoji">🔍</div><h3>No matching records</h3><p>Try a different filter or date.</p></div>`;
+      return;
+    }
+    list.innerHTML = rows.map(r => `
+      <div class="hist-row">
+        <div class="avatar" style="width:34px;height:34px;font-size:13px;">${avatarHtml(r.student)}</div>
+        <div class="stu-name">${escapeHtml(r.student.name)}${r.student.rollNumber ? ` <span class="stu-roll">· Roll ${escapeHtml(r.student.rollNumber)}</span>` : ""}</div>
+        <span class="status-pill ${r.status || "none"}">${r.status ? STATUS_EMOJI[r.status] + " " + STATUS_LABEL[r.status] : "Not marked"}</span>
+      </div>`).join("");
+  }
+  document.getElementById("histDate").addEventListener("change", (e) => { view.histDate = e.target.value || todayStr(); renderHistory(); });
+  document.getElementById("histPrev").addEventListener("click", () => { view.histDate = addDays(view.histDate, -1); renderHistory(); });
+  document.getElementById("histNext").addEventListener("click", () => { view.histDate = addDays(view.histDate, 1); renderHistory(); });
+  document.getElementById("histFilters").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    view.histFilter = chip.dataset.f;
+    renderHistory();
+  });
+
+  /* ================= REPORTS ================= */
+  function allDatesRecorded() {
+    const set = new Set(attendance.map(r => r.date));
+    return Array.from(set).sort();
+  }
+  function initReportRange() {
+    const dates = allDatesRecorded();
+    view.repFrom = dates.length ? dates[0] : todayStr();
+    view.repTo = todayStr();
+  }
+  function renderReports() {
+    if (!view.repFrom || !view.repTo) initReportRange();
+    document.getElementById("repFrom").value = view.repFrom;
+    document.getElementById("repTo").value = view.repTo;
+
+    const inRange = r => r.date >= view.repFrom && r.date <= view.repTo;
+    const recs = attendance.filter(inRange);
+    const daysSet = new Set(recs.map(r => r.date));
+    const totalPresentLate = recs.filter(r => r.status === "present" || r.status === "late").length;
+    const overallPct = recs.length ? Math.round((totalPresentLate / recs.length) * 100) : 0;
+
+    document.getElementById("repOverallPct").textContent = overallPct + "%";
+    document.getElementById("repDays").textContent = daysSet.size;
+    document.getElementById("repAbsences").textContent = recs.filter(r => r.status === "absent").length;
+    document.getElementById("repLates").textContent = recs.filter(r => r.status === "late").length;
+
+    const tbody = document.getElementById("repTableBody");
+    if (students.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">No students yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = students.map(s => {
+      const sr = recs.filter(r => r.studentId === s.id);
+      const p = sr.filter(r => r.status === "present").length;
+      const a = sr.filter(r => r.status === "absent").length;
+      const l = sr.filter(r => r.status === "late").length;
+      const pct = sr.length ? Math.round(((p + l) / sr.length) * 100) : 0;
+      return `<tr>
+        <td>${escapeHtml(s.name)}${s.rollNumber ? ` <span class="stu-roll">· ${escapeHtml(s.rollNumber)}</span>` : ""}</td>
+        <td style="color:var(--present-strong);font-weight:600;">${p}</td>
+        <td style="color:var(--absent-strong);font-weight:600;">${a}</td>
+        <td style="color:var(--late-strong);font-weight:600;">${l}</td>
+        <td><div style="display:flex;align-items:center;gap:8px;"><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div><span>${pct}%</span></div></td>
+      </tr>`;
+    }).join("");
+  }
+  document.getElementById("repFrom").addEventListener("change", (e) => { view.repFrom = e.target.value; renderReports(); });
+  document.getElementById("repTo").addEventListener("change", (e) => { view.repTo = e.target.value; renderReports(); });
+  document.getElementById("repAllTime").addEventListener("click", () => { initReportRange(); renderReports(); });
+
+  document.getElementById("exportCsvBtn").addEventListener("click", () => {
+    const inRange = r => r.date >= view.repFrom && r.date <= view.repTo;
+    const recs = attendance.filter(inRange).slice().sort((a, b) => a.date < b.date ? -1 : 1);
+    if (recs.length === 0) { toast("No attendance records in this range."); return; }
+    const rows = [["Date", "Student", "Roll Number", "Status", "Marked At"]];
+    recs.forEach(r => {
+      const s = students.find(x => x.id === r.studentId);
+      rows.push([r.date, s ? s.name : "(deleted student)", s ? (s.rollNumber || "") : "", STATUS_LABEL[r.status] || r.status, r.timestamp || ""]);
+    });
+    const csv = rows.map(row => row.map(csvEscape).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `attendance_${view.repFrom}_to_${view.repTo}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast("⬇️ CSV exported");
+  });
+  function csvEscape(val) {
+    const s = String(val ?? "");
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  /* ================= STUDENT STATS MODAL ================= */
+  function openStatsModal(sid) {
+    const s = students.find(x => x.id === sid);
+    if (!s) return;
+    const recs = recordsForStudent(sid);
+    const present = recs.filter(r => r.status === "present").length;
+    const absent = recs.filter(r => r.status === "absent").length;
+    const late = recs.filter(r => r.status === "late").length;
+    const total = recs.length;
+    const pct = total ? Math.round(((present + late) / total) * 100) : 0;
+    const recent = recs.slice(0, 14);
+
+    document.getElementById("statsModalTitle").innerHTML = `<span style="display:flex;align-items:center;gap:10px;"><span class="avatar" style="width:32px;height:32px;font-size:13px;">${avatarHtml(s)}</span>${escapeHtml(s.name)}</span>`;
+    const body = document.getElementById("statsModalBody");
+    body.innerHTML = `
+      <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:18px;">
+        <div class="stat-card"><div class="stat-label">Days</div><div class="stat-num">${total}</div></div>
+        <div class="stat-card present"><div class="stat-label">Present</div><div class="stat-num">${present}</div></div>
+        <div class="stat-card absent"><div class="stat-label">Absent</div><div class="stat-num">${absent}</div></div>
+        <div class="stat-card late"><div class="stat-label">Late</div><div class="stat-num">${late}</div></div>
+      </div>
+      <div style="margin-bottom:6px;font-weight:600;font-size:13.5px;">Overall attendance: ${pct}%</div>
+      <div class="bar-track" style="width:100%;height:9px;margin-bottom:18px;"><div class="bar-fill" style="width:${pct}%;"></div></div>
+      ${recent.length ? `
+      <div style="font-weight:600;font-size:13.5px;margin-bottom:8px;">Recent days</div>
+      <div class="mini-cal" style="margin-bottom:18px;">
+        ${recent.slice().reverse().map(r => `<div class="mini-day ${r.status}" title="${r.date}: ${STATUS_LABEL[r.status]}">${new Date(r.date + 'T00:00:00').getDate()}</div>`).join("")}
+      </div>
+      <div style="font-weight:600;font-size:13.5px;margin-bottom:8px;">Recent history</div>
+      <div class="hist-list">
+        ${recent.map(r => `<div class="hist-row"><div class="stu-name">${fmtDateShort(r.date)}</div><span class="status-pill ${r.status}">${STATUS_EMOJI[r.status]} ${STATUS_LABEL[r.status]}</span></div>`).join("")}
+      </div>` : `<div class="empty-state"><div class="emoji">🗓️</div><h3>No attendance recorded yet</h3><p>Mark attendance for ${escapeHtml(s.name)} to see history here.</p></div>`}
+    `;
+    openModal("statsModalOverlay");
+  }
+
+  /* ================= Generic modal helpers ================= */
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  document.querySelectorAll(".modal-overlay").forEach(ov => {
+    ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.remove("open"); });
+    ov.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => ov.classList.remove("open")));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelectorAll(".modal-overlay.open").forEach(ov => ov.classList.remove("open"));
+  });
+
+  let confirmCallback = null;
+  function openConfirm(title, msg, cb) {
+    document.getElementById("confirmTitle").textContent = title;
+    document.getElementById("confirmMsg").textContent = msg;
+    confirmCallback = cb;
+    openModal("confirmModalOverlay");
+  }
+  document.getElementById("confirmActionBtn").addEventListener("click", () => {
+    if (confirmCallback) confirmCallback();
+    confirmCallback = null;
+    closeModal("confirmModalOverlay");
+  });
+
+  /* ================= Expose small API for inline handlers ================= */
+  window.__rollcall = {
+    goStudents: () => showPage("students"),
+  };
+
+  /* ================= Init ================= */
+  function init() {
+    // set default dates
+    document.getElementById("attDate").value = view.attDate;
+    document.getElementById("histDate").value = view.histDate;
+    renderDashboard();
+  }
+  init();
+
+})();
+
+</script>
+</body>
+</html>
